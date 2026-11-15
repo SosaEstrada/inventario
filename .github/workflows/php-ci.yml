@@ -43,7 +43,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-          extensions: pdo_mysql
+          extensions: pdo_mysql, mbstring
 
       - name: Verificar sintaxis
         run: |
@@ -51,6 +51,9 @@ jobs:
           php -l tests/test_validaciones.php
           php -l tests/conexion_pruebas.php
           php -l tests/test_integracion_productos.php
+          php -l guardar.php
+          php -l index.php
+          php -l tests/test_ubicacion.php
 
       - name: Crear tabla de pruebas
         env:
@@ -61,8 +64,66 @@ jobs:
             --user="$DB_USER" \
             "$DB_NAME" < tests/estructura_pruebas.sql
 
-      - name: Ejecutar pruebas unitarias
-        run: php tests/test_validaciones.php
+              - name: Ejecutar pruebas unitarias
+        run: |
+          php tests/test_validaciones.php
+          php tests/test_ubicacion.php
 
       - name: Ejecutar prueba de integración
         run: php tests/test_integracion_productos.php
+
+      
+
+      - name: Comprobar el guardado y rechazo de ubicación
+        env:
+          MYSQL_PWD: ${{ env.DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          mysql_pruebas() {
+            mysql --protocol=TCP --host="$DB_HOST" --user="$DB_USER" \
+              --batch --skip-column-names "$DB_NAME" "$@"
+          }
+
+          # Configuración temporal para el servidor de este job.
+          cat > config/conexion.php <<'PHP'
+          <?php
+          $conexion = new PDO(
+              'mysql:host=' . getenv('DB_HOST') . ';dbname=' . getenv('DB_NAME') . ';charset=utf8mb4',
+              getenv('DB_USER'),
+              getenv('DB_PASSWORD'),
+              [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+          );
+          PHP
+
+          php -S 127.0.0.1:8080 > /tmp/inventario-php.log 2>&1 &
+          servidor_pid=$!
+
+          limpiar() {
+            kill "$servidor_pid" 2>/dev/null || true
+            mysql_pruebas -e "DELETE FROM productos WHERE nombre IN ('IT Ubicacion Valida', 'IT Ubicacion Invalida');"
+          }
+          trap limpiar EXIT
+
+          curl --fail --silent --show-error --retry 5 --retry-connrefused \
+            http://127.0.0.1:8080/index.php > /dev/null
+
+          comprobar_respuesta() {
+            curl --fail --silent --show-error --dump-header - --output /dev/null \
+              --data-urlencode "nombre=$1" \
+              --data-urlencode "cantidad=1" \
+              --data-urlencode "ubicacion=$2" \
+              http://127.0.0.1:8080/guardar.php |
+              tr -d '\r' |
+              grep -Fx "Location: index.php?estado=$3"
+          }
+
+          comprobar_respuesta "IT Ubicacion Valida" "Pasillo 2" "guardado"
+          valido=$(mysql_pruebas -e "SELECT COUNT(*) FROM productos WHERE nombre = 'IT Ubicacion Valida' AND cantidad = 1 AND ubicacion = 'Pasillo 2';")
+          test "$valido" = "1"
+          echo "PASS | Pasillo 2 se guardó y se recuperó correctamente"
+
+          comprobar_respuesta "IT Ubicacion Invalida" "A1" "ubicacion_invalida"
+          invalido=$(mysql_pruebas -e "SELECT COUNT(*) FROM productos WHERE nombre = 'IT Ubicacion Invalida';")
+          test "$invalido" = "0"
+          echo "PASS | A1 se rechazó y no creó un registro"
