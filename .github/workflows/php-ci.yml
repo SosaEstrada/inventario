@@ -74,6 +74,9 @@ jobs:
 
       
 
+      - name: Ejecutar prueba de integración
+        run: php tests/test_integracion_productos.php
+
       - name: Comprobar el guardado y rechazo de ubicación
         env:
           MYSQL_PWD: ${{ env.DB_PASSWORD }}
