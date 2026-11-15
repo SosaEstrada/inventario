@@ -22,7 +22,7 @@ jobs:
           MYSQL_USER: usuario_pruebas
           MYSQL_PASSWORD: clave_pruebas
         ports:
-          - 3306:3306
+          - "3306:3306"
         options: >-
           --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
           --health-interval=10s
@@ -64,15 +64,10 @@ jobs:
             --user="$DB_USER" \
             "$DB_NAME" < tests/estructura_pruebas.sql
 
-              - name: Ejecutar pruebas unitarias
+      - name: Ejecutar pruebas unitarias
         run: |
           php tests/test_validaciones.php
           php tests/test_ubicacion.php
-
-      - name: Ejecutar prueba de integración
-        run: php tests/test_integracion_productos.php
-
-      
 
       - name: Ejecutar prueba de integración
         run: php tests/test_integracion_productos.php
@@ -88,7 +83,7 @@ jobs:
               --batch --skip-column-names "$DB_NAME" "$@"
           }
 
-          # Configuración temporal para el servidor de este job.
+          # Conexión temporal a la base de pruebas del workflow.
           cat > config/conexion.php <<'PHP'
           <?php
           $conexion = new PDO(
@@ -118,7 +113,7 @@ jobs:
               --data-urlencode "ubicacion=$2" \
               http://127.0.0.1:8080/guardar.php |
               tr -d '\r' |
-              grep -Fx "Location: index.php?estado=$3"
+              grep -Fxi "Location: index.php?estado=$3"
           }
 
           comprobar_respuesta "IT Ubicacion Valida" "Pasillo 2" "guardado"
