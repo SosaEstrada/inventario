@@ -41,7 +41,7 @@ $estado = $_GET['estado'] ?? '';
             <h1>INVENTARIO</h1>
 
             <p>
-                Registro y consulta de productos
+                Sistema de control y registro de inventario
             </p>
         </div>
     </header>
