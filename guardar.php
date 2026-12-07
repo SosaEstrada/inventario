@@ -2,7 +2,7 @@
 <?php
 
 require_once __DIR__ . '/config/conexion.php';
-require_once __DIR__ . '/src/validaciones.php';
+require_once __DIR__ . '/src/Validaciones.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: index.php');
@@ -41,19 +41,9 @@ if (!validarCantidadProducto($cantidad)) {
     exit;
 }
 
-$ubicacion = $_POST['ubicacion'] ?? '';
-
-if (!is_string($ubicacion) || !validarUbicacionProducto($ubicacion)) {
-    header('Location: index.php?estado=ubicacion_invalida');
-    exit;
-}
-
-$ubicacion = trim($ubicacion);
-
 // Guardar en la base de datos
-
 $sentencia = $conexion->prepare(
-    'INSERT INTO productos (nombre, cantidad, ubicacion)
+    'INSERT INTO productos (nombre, cantidad)
      VALUES (:nombre, :cantidad, :ubicacion)'
 );
 
@@ -62,6 +52,7 @@ $sentencia->execute([
     'cantidad' => (int) $cantidad,
     'ubicacion' => $ubicacion
 ]);
+
 // Regresar al formulario
 header('Location: index.php?estado=guardado');
 exit;
